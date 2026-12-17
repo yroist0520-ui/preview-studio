@@ -1736,8 +1736,8 @@ love
           <option value="'PingFang SC','Microsoft YaHei',sans-serif">苹方黑体</option>
           </optgroup>
         </select>
-        <label>背景图模糊强度: <span id="msBlurVal">12</span>px</label>
-        <input type="range" id="msBlur" min="0" max="40" value="12" oninput="document.getElementById('msBlurVal').textContent=this.value;requestDraw()">
+        <label>背景图模糊强度: <span id="msBlurVal">0</span>px</label>
+        <input type="range" id="msBlur" min="0" max="40" value="0" oninput="window.msBlurExplicit=true;document.getElementById('msBlurVal').textContent=this.value;requestDraw()">
         <label>暖金叠加强度: <span id="msWarmVal">0</span>%</label>
         <input type="range" id="msWarm" min="0" max="100" value="0" oninput="document.getElementById('msWarmVal').textContent=this.value;requestDraw()">
         <label>色温调节（左冷 → 右暖）: <span id="msToneVal">50</span></label>
@@ -7515,11 +7515,10 @@ function draw(){
   const blurAmt=parseInt(document.getElementById("bgBlur").value);
   const lockScreen=document.getElementById("lockScreen").checked;
   const msMode=document.getElementById("msMode").checked;
-  // 字稿风「背景图模糊强度」：作用在作品图上（仅 msMode 开启时），与背景模糊 bgBlur 相互独立
+  // 字稿风作品图柔化：仅当用户主动调高该拉条时才模糊作品图；默认 0，上传图片保持原始清晰度
   const msBlurAmt=msMode?(parseInt(document.getElementById("msBlur").value)||0):0;
-  // 背景高斯模糊（普通模板）：同时作用到作品图本身，拖动即时可见（原实现只模糊纯色/渐变背景，肉眼无感）
-  const bgArtBlur=(!msMode&&currentTemplate==="normal")?(blurAmt||0):0;
-  const artBlurAmt=Math.max(msBlurAmt,bgArtBlur);
+  // 背景高斯模糊只作用于背景层（drawBackground），不再作用到用户上传的作品图
+  const artBlurAmt=msBlurAmt;
   const poEl=document.getElementById("poEnable");
   const poMode=(typeof currentTemplate!=="undefined"&&currentTemplate==="polaroid")&&(!poEl||poEl.checked);
 
@@ -7538,9 +7537,10 @@ function draw(){
   if(poMode){
     drawPolaroid();
   }else if(artBlurAmt>0){
-    // 作品图模糊：字稿风用「背景图模糊强度」；普通模板用「背景高斯模糊」（作用到照片本身）
+    // 仅用户主动设置的柔化效果生效；按 previewScale 缩放半径，保证预览与导出观感一致
     ctx.save();
-    try{ctx.filter=`blur(${artBlurAmt}px)`;}catch(e){}
+    const artBlurPx=artBlurAmt*(typeof previewScale==="number"?previewScale:1);
+    try{ctx.filter=`blur(${artBlurPx.toFixed(2)}px)`;}catch(e){}
     drawArtwork();
     ctx.restore();
   }else{
@@ -9119,7 +9119,8 @@ function applyManuscriptPreset(silent){
   set("msScatterText","Harris, I miss you.\nlove\n私は幸せ");
   set("msScatterColor","#fff0d2");
   set("msScatterFont",'"Cormorant Garamond","Great Vibes",serif"');
-  set("msBlur","12");
+  set("msBlur","0");
+  window.msBlurExplicit=false;
   // 调色：默认全部中性，不叠加暖色（用户可自行调高）
   set("msWarm","0");
   set("msTone","50");
@@ -9163,7 +9164,7 @@ function applyManuscriptPreset(silent){
   document.getElementById("featherVal").textContent="120";
   document.getElementById("texOpVal").textContent="35";
   document.getElementById("tornVal").textContent="15";
-  document.getElementById("msBlurVal").textContent="12";
+  document.getElementById("msBlurVal").textContent="0";
   document.getElementById("msWarmVal").textContent="0";
   document.getElementById("msToneVal").textContent="50";
   document.getElementById("msFlareVal").textContent="0";
@@ -9276,6 +9277,7 @@ function getSettings(){
     msScatterColor:document.getElementById("msScatterColor").value,
     msScatterFont:document.getElementById("msScatterFont").value,
     msBlur:document.getElementById("msBlur").value,
+    msBlurExplicit:window.msBlurExplicit?1:0,
     msWarm:document.getElementById("msWarm").value,
     msTone:document.getElementById("msTone").value,
     msFlare:document.getElementById("msFlare").value,
@@ -9576,7 +9578,9 @@ function applySettings(s){
   set("msScatterText",s.msScatterText||"Harris, I miss you.\nlove\n私は幸せ");
   set("msScatterColor",s.msScatterColor||"#fff0d2");
   set("msScatterFont",s.msScatterFont||'"Cormorant Garamond","Great Vibes",serif"');
-  set("msBlur",s.msBlur||"12");
+  // 旧版字稿风默认把作品图模糊 12px（用户未手动调过）；迁移为 0 保持原图清晰，手动设置的保留
+  set("msBlur",(s.msBlur==="12"&&!s.msBlurExplicit)?"0":(s.msBlur||"0"));
+  window.msBlurExplicit=!!s.msBlurExplicit;
   set("msWarm",s.msWarm||"0");
   set("msTone",s.msTone||"50");
   set("msFlare",s.msFlare||"0");
@@ -9803,7 +9807,7 @@ function applySettings(s){
   document.getElementById("featherTiltVal").textContent=s.featherTilt||0;
   document.getElementById("texOpVal").textContent=s.texOpacity;
   document.getElementById("tornVal").textContent=s.tornAmount;
-  document.getElementById("msBlurVal").textContent=s.msBlur||12;
+  document.getElementById("msBlurVal").textContent=document.getElementById("msBlur").value;
   document.getElementById("msWarmVal").textContent=s.msWarm||0;
   document.getElementById("msToneVal").textContent=s.msTone||50;
   document.getElementById("msFlareVal").textContent=s.msFlare||0;
