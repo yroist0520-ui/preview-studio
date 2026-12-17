@@ -742,37 +742,43 @@ function updateExportHint(){
 
 // ---------- 导出 ----------
 function exportPNG(){
+  if(exportPNG._pending){toast('正在生成图片，请稍候…');return}
   if(images.length===0){toast('请先添加图片');return}
-  const s=parseInt($id('exportSize').value)||2048;
-  const rw=canvasRatio[0],rh=canvasRatio[1];
-  let ew,eh;
-  if(rw>=rh){ew=s;eh=Math.round(s*rh/rw)}
-  else{eh=s;ew=Math.round(s*rw/rh)}
-  // 创建全分辨率画布
-  const ec=document.createElement('canvas');
-  ec.width=ew;ec.height=eh;
-  const eg=ec.getContext('2d');
-  // 临时切换
-  const oldCanvas=canvas,oldCtx=ctx;
-  const savedDpr=dpr;
-  // 用全分辨率渲染
-  renderTo(eg,ew,eh);
-  // 转 blob（统一底层：toBlob 超时兜底 + 安卓/微信备用保存面板 + URL 回收）
-  if(window.PSExport){
-    PSExport.exportCanvas(ec,{filename:'collage-'+ew+'x'+eh+'.png',forcePanel:false})
-      .then(function(blob){if(blob)toast('已导出 '+ew+'×'+eh+' PNG')});
-    return;
+  exportPNG._pending=true;
+  const finish=function(){exportPNG._pending=false};
+  try{
+    const s=parseInt($id('exportSize').value)||2048;
+    const rw=canvasRatio[0],rh=canvasRatio[1];
+    let ew,eh;
+    if(rw>=rh){ew=s;eh=Math.round(s*rh/rw)}
+    else{eh=s;ew=Math.round(s*rw/rh)}
+    // 创建全分辨率画布
+    const ec=document.createElement('canvas');
+    ec.width=ew;ec.height=eh;
+    const eg=ec.getContext('2d');
+    // 用全分辨率渲染
+    renderTo(eg,ew,eh);
+    // 转 blob（统一底层：toBlob 超时兜底 + 安卓/微信备用保存面板 + URL 回收）
+    if(window.PSExport){
+      PSExport.exportCanvas(ec,{filename:'collage-'+ew+'x'+eh+'.png',forcePanel:false})
+        .then(function(blob){finish();if(blob)toast('已导出 '+ew+'×'+eh+' PNG')},finish);
+      return;
+    }
+    ec.toBlob(function(blob){
+      finish();
+      if(!blob){toast('导出失败，请重试');return}
+      const url=URL.createObjectURL(blob);
+      const a=document.createElement('a');
+      a.download='collage-'+ew+'x'+eh+'.png';
+      a.href=url;
+      document.body.appendChild(a);a.click();
+      setTimeout(function(){a.remove();URL.revokeObjectURL(url)},8000);
+      toast('已导出 '+ew+'×'+eh+' PNG');
+    },'image/png');
+  }catch(err){
+    finish();
+    toast('导出失败：'+((err&&err.message)||err),2600);
   }
-  ec.toBlob(function(blob){
-    if(!blob){toast('导出失败，请重试');return}
-    const url=URL.createObjectURL(blob);
-    const a=document.createElement('a');
-    a.download='collage-'+ew+'x'+eh+'.png';
-    a.href=url;
-    document.body.appendChild(a);a.click();
-    setTimeout(function(){a.remove();URL.revokeObjectURL(url)},8000);
-    toast('已导出 '+ew+'×'+eh+' PNG');
-  },'image/png');
 }
 // ---------- 重置 ----------
 function resetAll(){

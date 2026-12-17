@@ -1,6 +1,7 @@
 // Preview Studio · Service Worker v5
 // v6 修复：新增 ps-export.js（全站统一导出底层），需随版本重新预缓存。
-const CACHE="ps-v6";
+// v7 修复：导出点击事件绑定加固（防重复点击 / 字体等待超时兜底），刷新 ps-export.js 缓存。
+const CACHE="ps-v7";
 // 只预缓存永远不变的静态资源（字体 CSS、图标）
 const PRECACHE=[
   "./fonts.css",

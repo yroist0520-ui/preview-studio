@@ -626,13 +626,21 @@ function makeHiCanvas(){
 }
 function exportPNGHi(){
   if(!mats.some(function(x){return x.m})){toast("请先输入二维码内容");return}
-  /* 统一底层：toBlob 超时兜底 + 安卓/微信备用保存面板 + Blob URL 生命周期管理 */
-  if(window.PSExport){
-    PSExport.exportCanvas(makeHiCanvas(),{filename:"qr-card-hi.png"})
-      .then(function(blob){if(blob)toast("已下载 6 倍高清 PNG")});
-    return;
+  if(exportPNGHi._pending){toast("正在生成图片，请稍候…");return}
+  exportPNGHi._pending=true;
+  var finish=function(){exportPNGHi._pending=false};
+  try{
+    /* 统一底层：toBlob 超时兜底 + 安卓/微信备用保存面板 + Blob URL 生命周期管理 */
+    if(window.PSExport){
+      PSExport.exportCanvas(makeHiCanvas(),{filename:"qr-card-hi.png"})
+        .then(function(blob){finish();if(blob)toast("高清 PNG 已生成")},finish);
+      return;
+    }
+    makeHiCanvas().toBlob(function(b){finish();download(b,"qr-card-hi.png");toast("已下载 6 倍高清 PNG")},"image/png");
+  }catch(e){
+    finish();
+    toast("导出失败："+((e&&e.message)||e));
   }
-  makeHiCanvas().toBlob(function(b){download(b,"qr-card-hi.png");toast("已下载 6 倍高清 PNG")},"image/png");
 }
 
 /* ============ DOM 同步 ============ */

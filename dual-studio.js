@@ -1509,22 +1509,24 @@ async function renderExport(name){
 function download(canvas,filename){
   /* 统一底层：toBlob 超时兜底 + 安卓/微信备用保存面板 + Blob URL 生命周期管理 */
   if(globalThis.PSExport){
-    PSExport.exportCanvas(canvas,{filename:filename});
-    return;
+    return PSExport.exportCanvas(canvas,{filename:filename});
   }
-  try{
-    const a=document.createElement('a');
-    a.download=filename;
-    a.href=canvas.toDataURL('image/png');
-    document.body.appendChild(a);a.click();a.remove();
-  }catch(e){toast('导出失败：'+e.message,'err');}
+  return new Promise(function(resolve){
+    try{
+      const a=document.createElement('a');
+      a.download=filename;
+      a.href=canvas.toDataURL('image/png');
+      document.body.appendChild(a);a.click();a.remove();
+      resolve(true);
+    }catch(e){toast('导出失败：'+e.message,'err');resolve(null);}
+  });
 }
 async function exportOne(name){
   toast('正在导出…');
   try{
     const off=await renderExport('ov');
-    download(off,`总览合成_${state.ov.w}x${state.ov.h}.png`);
-    toast('总览合成已导出');
+    const res=await download(off,`总览合成_${state.ov.w}x${state.ov.h}.png`);
+    if(res)toast('总览合成已导出');
   }catch(e){toast('导出失败：'+(e.message||e),'err');}
 }
 async function exportBoth(){await exportOne('ov');}
@@ -2633,6 +2635,9 @@ function updateHeaderH(){
   if(h)document.documentElement.style.setProperty('--header-h',h.offsetHeight+'px');
 }
 function init(){
+  // 导出按钮最先绑定：避免后续其它面板绑定异常时导出入口失效
+  const _expBtn=$('#btnExportOverview');
+  if(_expBtn)_expBtn.addEventListener('click',exportOverview);
   if(!restoreAutosave())state=defaultState();
   if(!state._alignV){normalizeGroups('wp');normalizeGroups('sq');state._alignV=1;}
   updateHeaderH();
@@ -2645,7 +2650,6 @@ function init(){
   bindUpload('#upSqImg',url=>setBgImage('sq',url));
   bindUpload('#upAvatar',url=>uploadAvatar(url));
 
-  $('#btnExportOverview').onclick=exportOverview;
   $('#btnReset').onclick=()=>{
     if(!confirm('确定恢复默认模板？当前内容将被清空（可用撤销找回）。'))return;
     snapshot();state=defaultState();selIds=[];

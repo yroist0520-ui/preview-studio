@@ -8666,44 +8666,76 @@ function enablePicker(){
 
 // ============ 导出（使用全分辨率） ============
 function exportPNG(){
-  // 等字体就绪再绘制，避免导出时数字还是回退字体
-  const go=()=>{
-    // 拼接长图模式下高度由图片内容决定，导出尺寸必须与预览一致
-    const sz=cgEffectiveSize();
-    const ew=sz[0],eh=sz[1];
-    ensureExportCanvas(ew,eh);
-    const origC=c,origCtx=ctx;
-    c=exportCanvas;ctx=exportCtx;
-    const origScale=previewScale;
-    previewScale=1;
-    cgExporting=true;
-    c.width=ew;c.height=eh;
-    draw();
-    cgExporting=false;
-    previewScale=origScale;
-    c=origC;ctx=origCtx;
-    // 统一导出底层：自带 toBlob 超时兜底、安卓/微信备用保存面板、Blob URL 生命周期管理
-    if(window.PSExport){
-      PSExport.exportCanvas(exportCanvas,{filename:"preview-studio.png"});
-    }else{
-      // 极端情况下 ps-export.js 未加载，保留原始逻辑
-      exportCanvas.toBlob(function(blob){
-        if(!blob){alert("导出失败，请重试或换用其它浏览器");return;}
-        const url=URL.createObjectURL(blob);
-        const a=document.createElement("a");
-        a.download="preview-studio.png";
-        a.href=url;
-        a.style.display="none";
-        document.body.appendChild(a);
-        a.click();
-        setTimeout(function(){a.remove();URL.revokeObjectURL(url);},10000);
-      },"image/png");
-    }
+  // 防重复点击：从点击瞬间到导出结束只允许一个任务
+  if(exportPNG._pending){
+    if(window.PSExport&&PSExport.tip)PSExport.tip("正在生成图片，请稍候…");
+    return;
+  }
+  exportPNG._pending=true;
+  if(window.PSExport&&PSExport.tip)PSExport.tip("正在生成图片…");
+  let started=false;
+  const finish=()=>{exportPNG._pending=false;};
+  const fail=(err)=>{
+    finish();
+    const msg="导出失败："+((err&&err.message)||err||"未知错误");
+    if(window.PSExport&&PSExport.tip)PSExport.tip(msg,"err");else alert(msg);
   };
-  const fams=(document.getElementById("clkFont")?parseFamilies(clkFont(clkFontIdIn(clkMode())).css):[]);
-  loadFamilies(fams,function(){
-    if(document.fonts&&document.fonts.ready)document.fonts.ready.then(go,go);else go();
-  });
+  // 等字体就绪再绘制，避免导出时数字还是回退字体
+  let timer=null;
+  const go=()=>{
+    if(started)return;started=true;
+    if(timer){clearTimeout(timer);timer=null;}
+    try{
+      // 拼接长图模式下高度由图片内容决定，导出尺寸必须与预览一致
+      const sz=cgEffectiveSize();
+      const ew=sz[0],eh=sz[1];
+      ensureExportCanvas(ew,eh);
+      const origC=c,origCtx=ctx;
+      const origScale=previewScale;
+      c=exportCanvas;ctx=exportCtx;
+      previewScale=1;
+      cgExporting=true;
+      try{
+        c.width=ew;c.height=eh;
+        draw();
+      }finally{
+        // 无论绘制是否成功都恢复编辑画布状态，避免导出异常破坏实时预览
+        cgExporting=false;
+        previewScale=origScale;
+        c=origC;ctx=origCtx;
+      }
+      // 统一导出底层：自带 toBlob 超时兜底、安卓/微信备用保存面板、Blob URL 生命周期管理
+      if(window.PSExport){
+        PSExport.exportCanvas(exportCanvas,{filename:"preview-studio.png"})
+          .then(finish,finish);
+      }else{
+        // 极端情况下 ps-export.js 未加载，保留原始逻辑
+        exportCanvas.toBlob(function(blob){
+          finish();
+          if(!blob){alert("导出失败，请重试或换用其它浏览器");return;}
+          const url=URL.createObjectURL(blob);
+          const a=document.createElement("a");
+          a.download="preview-studio.png";
+          a.href=url;
+          a.style.display="none";
+          document.body.appendChild(a);
+          a.click();
+          setTimeout(function(){a.remove();URL.revokeObjectURL(url);},10000);
+        },"image/png");
+      }
+    }catch(err){fail(err);}
+  };
+  let fams=[];
+  try{
+    fams=(document.getElementById("clkFont")?parseFamilies(clkFont(clkFontIdIn(clkMode())).css):[]);
+  }catch(err){fams=[];}
+  // 字体等待兜底：个别安卓内核 document.fonts.ready 可能长期不 resolve，超时后直接导出
+  timer=setTimeout(go,1200);
+  try{
+    loadFamilies(fams,function(){
+      if(document.fonts&&document.fonts.ready)document.fonts.ready.then(go,go);else go();
+    });
+  }catch(err){go();}
 }
 
 // 初始化：恢复自动保存 + 恢复图片 + 生成纹理

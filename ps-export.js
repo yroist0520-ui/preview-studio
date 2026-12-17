@@ -331,6 +331,7 @@
     exportByDraw: exportByDraw,
     canvasToBlob: canvasToBlob,
     closePanel: closePanel,
+    tip: tip,
     isMobile: isMobile,
     isWeChat: isWeChat,
     isAndroid: isAndroid,
