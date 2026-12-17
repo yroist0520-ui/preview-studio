@@ -1,7 +1,6 @@
 // Preview Studio · Service Worker v5
-// v5 修复：图标重新生成后，旧 SW 缓存仍按 ps-v4 命中旧图标（iPad 主屏显示黑块）。
-// 缓存名必须随图标更新一起提升，才能让已有客户端重新预缓存。
-const CACHE="ps-v5";
+// v6 修复：新增 ps-export.js（全站统一导出底层），需随版本重新预缓存。
+const CACHE="ps-v6";
 // 只预缓存永远不变的静态资源（字体 CSS、图标）
 const PRECACHE=[
   "./fonts.css",
@@ -11,7 +10,8 @@ const PRECACHE=[
   "./icons/apple-touch-icon-1024.png",
   "./icons/icon-192.png",
   "./icons/icon-512.png",
-  "./icons/icon-maskable-512.png"
+  "./icons/icon-maskable-512.png",
+  "./ps-export.js"
 ];
 
 self.addEventListener("install",e=>{

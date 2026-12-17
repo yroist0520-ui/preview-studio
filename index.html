@@ -57,6 +57,8 @@ window.PS_BUILD="79e6de8";
 <link href="fonts.css" rel="stylesheet">
 <!-- Sortable.js 用于拼图缩略图拖动排序 -->
 <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.0/Sortable.min.js"></script>
+<!-- 全站统一图片导出底层：安卓/微信兼容、备用保存面板、Blob URL 生命周期管理 -->
+<script src="ps-export.js"></script>
 <!-- ===== PWA / iOS 添加到主屏幕配置 ===== -->
 <meta name="theme-color" content="#1A1A1C">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -10733,17 +10735,23 @@ function exportPNG(){
     cgExporting=false;
     previewScale=origScale;
     c=origC;ctx=origCtx;
-    exportCanvas.toBlob(function(blob){
-      if(!blob){alert("导出失败，请重试或换用其它浏览器");return;}
-      const url=URL.createObjectURL(blob);
-      const a=document.createElement("a");
-      a.download="preview-studio.png";
-      a.href=url;
-      a.style.display="none";
-      document.body.appendChild(a);
-      a.click();
-      setTimeout(function(){a.remove();URL.revokeObjectURL(url);},10000);
-    },"image/png");
+    // 统一导出底层：自带 toBlob 超时兜底、安卓/微信备用保存面板、Blob URL 生命周期管理
+    if(window.PSExport){
+      PSExport.exportCanvas(exportCanvas,{filename:"preview-studio.png"});
+    }else{
+      // 极端情况下 ps-export.js 未加载，保留原始逻辑
+      exportCanvas.toBlob(function(blob){
+        if(!blob){alert("导出失败，请重试或换用其它浏览器");return;}
+        const url=URL.createObjectURL(blob);
+        const a=document.createElement("a");
+        a.download="preview-studio.png";
+        a.href=url;
+        a.style.display="none";
+        document.body.appendChild(a);
+        a.click();
+        setTimeout(function(){a.remove();URL.revokeObjectURL(url);},10000);
+      },"image/png");
+    }
   };
   const fams=(document.getElementById("clkFont")?parseFamilies(clkFont(clkFontIdIn(clkMode())).css):[]);
   loadFamilies(fams,function(){

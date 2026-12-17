@@ -165,6 +165,8 @@ input[type=range]::-moz-range-thumb{width:14px;height:14px;border-radius:50%;bac
   z-index:999;box-shadow:0 6px 24px rgba(201,163,124,.35)}
 .toast.on{opacity:1;transform:translate(-50%,0)}
 </style>
+<!-- 全站统一图片导出底层：安卓/微信兼容、备用保存面板、Blob URL 生命周期管理 -->
+<script src="ps-export.js"></script>
 </head>
 <body>
 
@@ -624,6 +626,12 @@ function makeHiCanvas(){
 }
 function exportPNGHi(){
   if(!mats.some(function(x){return x.m})){toast("请先输入二维码内容");return}
+  /* 统一底层：toBlob 超时兜底 + 安卓/微信备用保存面板 + Blob URL 生命周期管理 */
+  if(window.PSExport){
+    PSExport.exportCanvas(makeHiCanvas(),{filename:"qr-card-hi.png"})
+      .then(function(blob){if(blob)toast("已下载 6 倍高清 PNG")});
+    return;
+  }
   makeHiCanvas().toBlob(function(b){download(b,"qr-card-hi.png");toast("已下载 6 倍高清 PNG")},"image/png");
 }
 

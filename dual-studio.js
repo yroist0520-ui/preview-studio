@@ -1507,6 +1507,11 @@ async function renderExport(name){
   return off;
 }
 function download(canvas,filename){
+  /* 统一底层：toBlob 超时兜底 + 安卓/微信备用保存面板 + Blob URL 生命周期管理 */
+  if(globalThis.PSExport){
+    PSExport.exportCanvas(canvas,{filename:filename});
+    return;
+  }
   try{
     const a=document.createElement('a');
     a.download=filename;

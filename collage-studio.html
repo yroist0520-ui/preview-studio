@@ -200,6 +200,8 @@ select{
 /* 折叠 */
 .collapsible{overflow:hidden;transition:max-height .25s ease}
 </style>
+<!-- 全站统一图片导出底层：安卓/微信兼容、备用保存面板、Blob URL 生命周期管理 -->
+<script src="ps-export.js"></script>
 </head>
 <body>
 <div class="app">
@@ -755,7 +757,12 @@ function exportPNG(){
   const savedDpr=dpr;
   // 用全分辨率渲染
   renderTo(eg,ew,eh);
-  // 转 blob
+  // 转 blob（统一底层：toBlob 超时兜底 + 安卓/微信备用保存面板 + URL 回收）
+  if(window.PSExport){
+    PSExport.exportCanvas(ec,{filename:'collage-'+ew+'x'+eh+'.png',forcePanel:false})
+      .then(function(blob){if(blob)toast('已导出 '+ew+'×'+eh+' PNG')});
+    return;
+  }
   ec.toBlob(function(blob){
     if(!blob){toast('导出失败，请重试');return}
     const url=URL.createObjectURL(blob);
